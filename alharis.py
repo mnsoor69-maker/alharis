@@ -12,17 +12,18 @@ MODEL = "gemini-2.5-flash"
 
 os.makedirs("saved", exist_ok=True)
 FILES = {}
-
 async def brain(text: str) -> str:
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent?key={GEMINI_KEY}"
     prompt = f"اكتب سكربت فيديو 15 ثانية باللهجة السعودية، حماسي، عن: {text}. ومعاهو كابشن جاهز مع @vialharis"
     try:
         async with httpx.AsyncClient(timeout=60) as c:
             r = await c.post(url, json={"contents":[{"parts":[{"text":prompt}]}]})
+            print(f"GEMINI STATUS: {r.status_code}")
+            print(f"GEMINI RESPONSE: {r.text[:500]}")
             r.raise_for_status()
             return r.json()["candidates"][0]["content"]["parts"][0]["text"]
     except Exception as e:
-        logging.error(e)
+        print(f"GEMINI ERROR: {e}")
         return "العقل ما قدر يكتب هسي، جرب تاني."
 
 async def send_long(msg, text):
