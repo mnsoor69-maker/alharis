@@ -13,18 +13,20 @@ def load_memory():
             return json.load(f)
     return {"facts": [], "chat": []}
 
-def save_memory(mem):
-    with open(MEMORY_FILE, "w", encoding="utf-8") as f:
-        json.dump(mem, f, ensure_ascii=False, indent=2)
-
-memory = load_memory()
-
 def ask_qwen(text):
     headers = {"Authorization": f"Bearer {HF_TOKEN}"}
     payload = {
-        "inputs": f"انت الحارس، مساعد سوداني. الزاكرة: {memory['facts']}\nالمستخدم: {text}\nالحارس:",
-        "parameters": {"max_new_tokens": 300, "temperature": 0.7}
+        "model": "Qwen/Qwen2.5-72B-Instruct",
+        "messages": [{"role": "user", "content": f"انت الحارس، مساعد سوداني. رد بلهجة سودانية بسيطة: {text}"}],
+        "max_tokens": 300,
+        "temperature": 0.7
     }
+    try:
+        r = requests.post("https://router.huggingface.co/v1/chat/completions", headers=headers, json=payload, timeout=60)
+        out = r.json()
+        return out["choices"][0]["message"]["content"][:800]
+    except:
+        return "النت تقيل شوية، جرب تاني."
     r = requests.post(f"https://api-inference.huggingface.co/models/{MODEL}", headers=headers, json=payload, timeout=60)
     try:
         out = r.json()
