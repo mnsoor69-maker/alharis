@@ -1,5 +1,2 @@
-python-telegram-bot==21.4
-requests
-Pillow
-edge-tts
-gTTS
+python-telegram-bot==21.6
+httpx==0.28.1
