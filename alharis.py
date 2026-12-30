@@ -1,110 +1,91 @@
-import os, requests, subprocess, uuid, re, asyncio
-from telegram import Update
-from telegram.ext import ApplicationBuilder, CommandHandler, MessageHandler, ContextTypes, filters
-from PIL import Image, ImageDraw, ImageFont
-import edge_tts
+import os, logging, asyncio, uuid
+import httpx
+from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
+from telegram.ext import ApplicationBuilder, CommandHandler, MessageHandler, CallbackQueryHandler, ContextTypes, filters
 
-TELEGRAM_TOKEN = os.getenv("TELEGRAM_TOKEN")
-HF_TOKEN = os.getenv("HF_TOKEN")
-USER_DATA = {}
+logging.basicConfig(level=logging.INFO)
+TOKEN = os.environ["TELEGRAM_TOKEN"]
+OWNER_ID = int(os.environ["OWNER_ID"])
+CHANNEL_ID = os.environ.get("CHANNEL_ID", "@vialharis")
+GEMINI_KEY = os.environ["GEMINI_KEY"]
+MODEL = "gemini-3.8-flash"
 
-def ask_qwen(text):
-    headers = {"Authorization": f"Bearer {HF_TOKEN}"}
-    for model in ["Qwen/Qwen2.5-7B-Instruct", "meta-llama/Meta-Llama-3.1-8B-Instruct"]:
-        try:
-            r = requests.post(
-                "https://router.huggingface.co/v1/chat/completions",
-                headers=headers,
-                json={"model": model, "messages": [{"role": "user", "content": f"رد بلهجة سعودية بسيطة: {text}"}], "max_tokens": 300},
-                timeout=25
-            )
-            if r.status_code == 200:
-                return r.json()["choices"][0]["message"]["content"][:800]
-        except:
-            pass
-    return "جرب مرة ثانية."
+os.makedirs("saved", exist_ok=True)
+FILES = {}
 
-def prepare_frame(image_path, price):
-    base = Image.open(image_path).convert("RGB").resize((720, 1280))
-    draw = ImageDraw.Draw(base, "RGBA")
-    draw.rectangle([0, 1100, 720, 1280], fill=(0, 0, 0, 180))
+async def brain(text: str) -> str:
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent?key={GEMINI_KEY}"
+    prompt = f"اكتب سكربت فيديو 15 ثانية باللهجة السعودية، حماسي، عن: {text}. ومعاهو كابشن جاهز مع @vialharis"
     try:
-        font = ImageFont.truetype("DejaVuSans.ttf", 55)
-        font2 = ImageFont.truetype("DejaVuSans.ttf", 35)
-    except:
-        font = ImageFont.load_default(); font2 = font
-    draw.text((40, 1120), f"PRICE: {price}", fill=(255, 255, 0), font=font)
-    draw.text((40, 1190), "Order Now - اطلب الحين", fill=(255, 255, 255), font=font2)
-    if os.path.exists("logo.png"):
-        try:
-            logo = Image.open("logo.png").convert("RGBA"); logo.thumbnail((180, 180))
-            base.paste(logo, (20, 20), logo)
-        except:
-            pass
-    out = f"/tmp/frame_{uuid.uuid4().hex[:6]}.jpg"
-    base.save(out, quality=90)
-    return out
+        async with httpx.AsyncClient(timeout=60) as c:
+            r = await c.post(url, json={"contents":[{"parts":[{"text":prompt}]}]})
+            r.raise_for_status()
+            return r.json()["candidates"][0]["content"]["parts"][0]["text"]
+    except Exception as e:
+        logging.error(e)
+        return "العقل ما قدر يكتب هسي، جرب تاني."
 
-async def make_voice(text, out):
-    t = edge_tts.Communicate(text, voice="ar-SA-HamedNeural")
-    await t.save(out)
-
-async def make_video(image_path, price, voice_text=None):
-    uid = uuid.uuid4().hex[:8]
-    frame = prepare_frame(image_path, price)
-    audio_path = f"/tmp/{uid}.mp3"
-    final_video = f"/tmp/{uid}.mp4"
-    if not voice_text:
-        voice_text = f"عرض خاص! هالمنتج بس بسعر {price}، اطلب الحين قبل ما يخلص العرض."
-    await make_voice(voice_text, audio_path)
-    cmd = ["ffmpeg","-y","-loop","1","-i",frame,"-i",audio_path,"-vf","scale=720:1280,zoompan=z='min(zoom+0.001,1.15)':d=240:s=720x1280:fps=30","-t","8","-pix_fmt","yuv420p","-shortest",final_video]
-    subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    return final_video
+async def send_long(msg, text):
+    for i in range(0, len(text), 4000):
+        await msg.reply_text(text[i:i+4000])
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await update.message.reply_text("هلا، انا الحارس شغال 👌\n\nارسل صورة المنتج واكتب السعر معها، مثال: 5000\nوبسوي لك فيديو احترافي بالصوت السعودي واللوغو والسعر.\n\nبعد الفيديو تقدر تقول:\nعدل السعر لـ 6000\nعدل الصوت خليه عرض اليوم بس")
+    if update.effective_user.id != OWNER_ID: return
+    await update.message.reply_text("هلا يا حارس 🔥\nارسل فكرة بالكتابة وانا اكتب ليك السكربت، او ارسل فيديو / صورة وانا اجهزو للنشر.")
 
-async def reply_ai(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    uid = update.message.from_user.id
-    txt = update.message.text.strip()
-    if txt.startswith("عدل") and uid in USER_DATA:
-        data = USER_DATA[uid]
-        m = re.search(r"(\d+)", txt)
-        if "السعر" in txt and m:
-            data["price"] = m.group(1)
-            await update.message.reply_text(f"تمام، عدلت السعر لـ {data['price']} ... بسوي الفيديو مرة ثانية")
-            video = await make_video(data["image"], data["price"], data.get("voice"))
-            await update.message.reply_video(video=video, caption=f"🔥 بعد التعديل - السعر: {data['price']}")
-            return
-        if "الصوت" in txt:
-            new_voice = txt.replace("عدل الصوت", "").replace("خليه", "").replace("خليهو", "").strip()
-            if new_voice:
-                data["voice"] = new_voice
-                await update.message.reply_text("تمام، عدلت الصوت ... بسوي الفيديو مرة ثانية")
-                video = await make_video(data["image"], data["price"], data["voice"])
-                await update.message.reply_video(video=video, caption=f"🔥 بعد التعديل - السعر: {data['price']}")
-                return
-        await update.message.reply_text("قل: عدل السعر لـ 6000  أو  عدل الصوت خليه ...")
-        return
-    await update.message.reply_text(ask_qwen(txt))
+async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if update.effective_user.id != OWNER_ID: return
+    await update.message.reply_text("العقل شغال... 🇸🇦")
+    script = await brain(update.message.text)
+    await send_long(update.message, script)
 
-async def reply_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    uid = update.message.from_user.id
-    price = update.message.caption or "اسأل عن السعر"
-    await update.message.reply_text(f"استلمت الصورة ✅ بسوي لك الفيديو بالسعر: {price}")
+async def handle_media(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if update.effective_user.id != OWNER_ID: return
+    msg = update.message
+    file, is_video = None, False
+    if msg.video: file = await msg.video.get_file(); is_video = True
+    elif msg.photo: file = await msg.photo[-1].get_file()
+    elif msg.document: file = await msg.document.get_file()
+    else: return
+    ext = "mp4" if is_video else "jpg"
+    fid = uuid.uuid4().hex[:8]
+    path = f"saved/{fid}.{ext}"
+    FILES[fid] = path
+    await file.download_to_drive(path)
+    kb = [[InlineKeyboardButton("تمام - انشر ✅", callback_data=f"ok:{fid}")],[InlineKeyboardButton("رفض ❌", callback_data=f"no:{fid}")]]
+    caption = "اراجعو ليك؟\nانشر ولا اعدل؟\n\n@vialharis"
+    if is_video:
+        with open(path,'rb') as v: await msg.reply_video(video=v, caption=caption, reply_markup=InlineKeyboardMarkup(kb))
+    else:
+        with open(path,'rb') as p: await msg.reply_photo(photo=p, caption=caption, reply_markup=InlineKeyboardMarkup(kb))
+
+async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query; await q.answer()
+    if q.from_user.id != OWNER_ID: return
+    action, fid = q.data.split(":",1)
+    path = FILES.get(fid)
+    if not path or not os.path.exists(path):
+        await q.edit_message_caption("الملف ده اتمسح او البوت اتعمل ليهو ريستارت"); return
+    if action == "no":
+        os.remove(path); FILES.pop(fid,None)
+        await q.edit_message_caption("تم الرفض ❌"); return
     try:
-        photo = await update.message.photo[-1].get_file()
-        img = f"/tmp/{uid}.jpg"
-        await photo.download_to_drive(img)
-        USER_DATA[uid] = {"image": img, "price": price, "voice": None}
-        video = await make_video(img, price)
-        await update.message.reply_video(video=video, caption=f"🔥 عرض خاص - السعر: {price}\nلو تبي تعديل قل: عدل السعر لـ 6000")
+        if path.endswith(".mp4"):
+            with open(path,'rb') as v: await context.bot.send_video(chat_id=CHANNEL_ID, video=v, caption="@vialharis")
+        else:
+            with open(path,'rb') as p: await context.bot.send_photo(chat_id=CHANNEL_ID, photo=p, caption="@vialharis")
+        await q.edit_message_caption("تم النشر ✅ @vialharis")
     except Exception as e:
-        print("VIDEO ERR:", e)
-        await update.message.reply_text("الفيديو ما انعمل، تأكد انك رافع logo.png وان ffmpeg شغال.")
+        await q.edit_message_caption(f"ما قدرت انشر: {e}")
 
-app = ApplicationBuilder().token(TELEGRAM_TOKEN).build()
-app.add_handler(CommandHandler("start", start))
-app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, reply_ai))
-app.add_handler(MessageHandler(filters.PHOTO, reply_photo))
-app.run_polling(drop_pending_updates=True)
+async def post_init(app):
+    await app.bot.delete_webhook(drop_pending_updates=True)
+
+if __name__ == "__main__":
+    app = ApplicationBuilder().token(TOKEN).post_init(post_init).build()
+    app.add_handler(CommandHandler("start", start))
+    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_text))
+    app.add_handler(MessageHandler(filters.VIDEO | filters.PHOTO | filters.Document.IMAGE | filters.Document.VIDEO, handle_media))
+    app.add_handler(CallbackQueryHandler(button))
+    print("الحارس + العقل شغالين")
+    app.run_polling()
