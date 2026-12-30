@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar" data-composition-variables='[{"id":"hook","type":"string","label":"Hook","default":"ترند"},{"id":"words","type":"string","label":"Words","default":"منتج"}]'>
+<head><meta charset="utf-8">
+<script src="gsap.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:720px;height:1280px;overflow:hidden;background:#000}
+#root{width:720px;height:1280px;position:relative;font-family:sans-serif;direction:rtl}
+#bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#hook{position:absolute;top:40px;right:20px;left:20px;background:rgba(0,0,0,.85);color:#FFC800;font-size:48px;font-weight:bold;padding:20px;border-radius:20px;text-align:center}
+#word{position:absolute;bottom:250px;left:0;right:0;text-align:center}
+#word span{background:#000;color:#FFE600;font-size:60px;font-weight:bold;padding:10px 30px;border-radius:15px}
+</style></head>
+<body>
+<div id="root" data-composition-id="alharis" data-width="720" data-height="1280" data-duration="15">
+  <video id="bg" class="clip" data-start="0" data-duration="15" data-track-index="0" src="assets/bg.mp4" muted></video>
+  <div id="hook" class="clip" data-start="0" data-duration="3" data-track-index="1"></div>
+  <div id="word" class="clip" data-start="0" data-duration="15" data-track-index="2"><span id="w"></span></div>
+</div>
+<script>
+const vars = window.__hyperframes ? window.__hyperframes.getVariables() : {};
+document.getElementById('hook').innerText = vars.hook || 'ترند';
+const words = (vars.words || 'منتج').split(',');
+const tl = gsap.timeline({paused:true});
+tl.from('#hook', {y:-100, opacity:0, duration:0.5}, 0);
+tl.from('#word', {scale:0.5, opacity:0, duration:0.5}, 0);
+window.__timelines = window.__timelines || {};
+window.__timelines['alharis'] = tl;
+let wi = 0;
+tl.call(()=>{ document.getElementById('w').innerText = words[wi % words.length]; wi++; }, null, 0);
+</script>
+</body></html>
