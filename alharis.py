@@ -8,7 +8,7 @@ TOKEN = os.environ["TELEGRAM_TOKEN"]
 OWNER_ID = int(os.environ["OWNER_ID"])
 CHANNEL_ID = os.environ.get("CHANNEL_ID", "@vialharis")
 GEMINI_KEY = os.environ["GEMINI_KEY"]
-MODEL = "gemini-2.5-flash"
+MODEL = "gemini-flash-latest"
 
 os.makedirs("saved", exist_ok=True)
 FILES = {}
