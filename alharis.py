@@ -2318,67 +2318,61 @@ class VideoStudio:
     frame.alpha_composite(badge, pos)
   
 async def render_video(
-        self,
-        spec,
-        store_name,
-        logo_path,
-        product_image_path,
-        output_mp4,
-    ):
-        """
-        فيديو حي حقيقي - بدون PIL - بدون bob - بدون ترجمة
-        1. العقل كتب الهوك + السكربت حسب المنتج
-        2. XTTS عمل الصوت
-        3. Hedra عمل فيديو الروبوت الحي بيتكلم بفمو
-        4. FFmpeg يلصق فيديو الروبوت + فيديو المنتج
-        """
-        import os
-        import requests
-        import subprocess
-        from pathlib import Path
+    self,
+    spec,
+    store_name,
+    logo_path,
+    product_image_path,
+    output_mp4,
+):
+    """يرندر فيديو كامل من السكربت والصور."""
+    import os
+    import requests
+    import subprocess
+    from pathlib import Path
 
-        work = Path("work_live")
-        work.mkdir(exist_ok=True)
-
-        # 1. السكربت من العقل - حسب المنتج
+    work = Path("work_live")
+    work.mkdir(parents=True, exist_ok=True)
+    try:
         script_text = spec["script"]
-
-        # 2. الصوت - XTTS v2 - شاب سعودي حماسي
         voice_wav = work / "voice.wav"
-        await self.tts.synthesize(script_text, voice_wav)
-        # 3. فيديو الروبوت الحي - بدون Hedra، الروبوت هو اللي ينفذ السكربت
-            from montage_live import image_to_live_video
-            robot_video = work / "robot_live.mp4"
-            image_to_live_video(str(robot_image_path), str(voice_wav), str(robot_video))
+        await self.tts.synthesize(script_text, str(voice_wav))
 
-        # 4. فيديو المنتج - زوم بسيط، مو صورة ثابتة
+        from montage_live import image_to_live_video
+
+        robot_video = work / "robot_live.mp4"
+        image_to_live_video(str(logo_path), str(voice_wav), str(robot_video))
+
         product_video = work / "product.mp4"
-        subprocess.run([
-            "ffmpeg", "-y",
-            "-loop", "1", "-i", str(product_image_path),
-            "-vf", "scale=1080:1920,zoompan=d=375:fps=25:s=1080x1920:zoom='1+0.001*on'",
-            "-t", "15", str(product_video)
-        ], check=True)
+        subprocess.run(
+            [
+                "ffmpeg", "-y",
+                "-loop", "1",
+                "-i", str(product_image_path),
+                "-vf", "scale=1080:1920,zoompan=d=375:fps=25:s=1080x1920:zoom='1+0.001*on'",
+                "-t", "15", str(product_video),
+            ],
+            check=True,
+        )
 
-        # 5. المونتاج - فيديو على فيديو، مو صورة على فيديو
-        # بدون ترجمة، بدون كابشن
-        subprocess.run([
-            "ffmpeg", "-y",
-            "-i", str(product_video),
-            "-i", str(robot_video),
-            "-i", str(voice_wav),
-            "-filter_complex",
-            "[1:v]scale=540:-1,chromakey=0x00FF00:0.3:0.2[robot];"
-            "[0:v][robot]overlay=W-w-20:H-h-20:shortest=1[v]",
-            "-map", "[v]", "-map", "2:a",
-            "-c:v", "libx264", "-c:a", "aac",
-            "-r", "30", str(output_mp4)
-        ], check=True)
-
+        subprocess.run(
+            [
+                "ffmpeg", "-y",
+                "-i", str(product_video),
+                "-i", str(robot_video),
+                "-i", str(voice_wav),
+                "-filter_complex",
+                "[1:v]scale=540:-1,chromakey=0x00FF00:0.3:0.2[robot];"
+                "[0:v][robot]overlay=W-w-20:H-h-20:shortest=1[v]",
+                "-map", "[v]", "-map", "2:a",
+                "-c:v", "libx264", "-c:a", "aac",
+                "-r", "30", str(output_mp4),
+            ],
+            check=True,
+        )
         return str(output_mp4)
-        finally:
-            shutil.rmtree(work_dir, ignore_errors=True)
-
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
 
 # ==============================================================================
 # 10. سيرفر HTTP خفيف لـ Render (Health Check + استضافة مؤقتة آمنة للريلز)
