@@ -2316,8 +2316,7 @@ class VideoStudio:
         badge.alpha_composite(lg, ((badge.width - lg.width) // 2, (badge.height - lg.height) // 2))
        frame.alpha_composite(badge, pos) 
        return frame
-
-   async def render_video(
+async def render_video(
         self,
         spec,
         store_name,
