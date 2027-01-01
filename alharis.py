@@ -91,7 +91,7 @@ from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
-
+from montage_live import montage_live
 import httpx
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps, features as pil_features
 
@@ -2346,23 +2346,10 @@ class VideoStudio:
         # 2. الصوت - XTTS v2 - شاب سعودي حماسي
         voice_wav = work / "voice.wav"
         await self.tts.synthesize(script_text, voice_wav)
-
-        # 3. فيديو الروبوت الحي - من Hedra
-        # الروبوت بيتحرك، بيتكلم بفمو، بيأشر بيدو، بينفذ السكربت
-        hedra_key = os.getenv("HEDRA_API_KEY")
-        robot_video = work / "robot_live.mp4"
-        robot_image_path = "robot.png"
-
-        with open(robot_image_path, "rb") as img, open(voice_wav, "rb") as aud:
-            r = requests.post(
-                "https://api.hedra.com/web-app/public/generate",
-                headers={"X-API-Key": hedra_key},
-                files={"image": img, "audio": aud},
-                data={"aspect_ratio": "9:16"},
-                timeout=300,
-            )
-        robot_url = r.json()["video_url"]
-        robot_video.write_bytes(requests.get(robot_url).content)
+# 3. فيديو الروبوت الحي - بدون Hedra، الروبوت هو اللي ينفذ السكربت
+from montage_live import image_to_live_video
+robot_video = work / "robot_live.mp4"
+image_to_live_video(str(robot_image_path), str(voice_wav), str(robot_video))
 
         # 4. فيديو المنتج - زوم بسيط، مو صورة ثابتة
         product_video = work / "product.mp4"
@@ -2661,7 +2648,7 @@ class AlHarisBot:
         msg = (
             f"يا هلا والله بيك يا زول! 👋\n"
             f"أنا **الحارس** — مساعدك الذكي لإدارة إعلانات **{store}** 24 ساعة.\n\n"
-            "• 📸 **حوّل صورة منتج لفيديو**: بس ارسل لي صورة أي منتج (وممكن تكتب اسم/سعر تحتها) وبعمل ليك فيديو إعلاني سعودي كامل بالأفتار واللوغو والموسيقى والترجمة!\n"
+            "• 📸 **حوّل صورة منتج لفيديو**: بس ارسل لي صورة أي منتج (وممكن تكتب اسم/سعر تحتها) وبعمل ليك فيديو إعلاني سعودي كامل بالأفتار واللوغو والموسيقى !\n"
             "• 🔥 **ترندات السعودية**: `/trends` — أفتش الترندات وأقترح عليك 3 أفكار جاهزة للتنفيذ.\n"
             "• 🖼 **لوغو المتجر**: `/setlogo` — ارفع شعارك ويلبسو الأفتار في كل فيديو.\n"
             "• 🏪 **اسم المتجر**: `/setstore الاسم الجديد | الشعار`.\n"
