@@ -2314,502 +2314,81 @@ class VideoStudio:
         bd.ellipse((2, 2, size + 15, size + 15), fill=(255, 255, 255, 240), outline=theme["accent"] + (255,), width=4)
         lg = ImageOps.contain(logo, (int(size * 0.80), int(size * 0.80)), Image.Resampling.LANCZOS)
         badge.alpha_composite(lg, ((badge.width - lg.width) // 2, (badge.height - lg.height) // 2))
-        frame.alpha_composite(badge, pos)
+        frame.alpha_composite(badge, pos
 
-    def _draw_avatar(
+       
+     async def render_video(
         self,
-        frame: Image.Image,
-        *,
-        style: str,
-        cx: int,
-        base_y: int,
-        scale: float,
-        mouth_open: float,
-        t: float,
-        logo: Image.Image,
-        theme: Dict[str, Tuple[int, int, int]],
-    ) -> None:
+        spec,
+        store_name,
+        logo_path,
+        product_image_path,
+        output_mp4,
+    ):
         """
-        يرسم أفتار متحرك أنيق (روبوت سعودي بالشماغ | شاب سعودي | سيدة سعودية)
-        ولابس شعار المتجر بشكل بارز على الصدر + حركة تنفس + رمش عين + تحريك الفم مع الصوت!
+        فيديو حي حقيقي - بدون PIL - بدون bob - بدون ترجمة
+        1. العقل كتب الهوك + السكربت حسب المنتج
+        2. XTTS عمل الصوت
+        3. Hedra عمل فيديو الروبوت الحي بيتكلم بفمو
+        4. FFmpeg يلصق فيديو الروبوت + فيديو المنتج
         """
-        if style == "hidden":
-            return
+        import os
+        import requests
+        import subprocess
+        from pathlib import Path
 
-        bob = int(math.sin(t * 3.1) * 5 * scale)
-        blink = (t % 3.6) > 3.45
-        aw = int(280 * scale)
-        ah = int(340 * scale)
-        canvas = Image.new("RGBA", (aw, ah), (0, 0, 0, 0))
-        d = ImageDraw.Draw(canvas)
-        mx = aw // 2
-        accent = theme["accent"]
-        accent2 = theme["accent2"]
+        work = Path("work_live")
+        work.mkdir(exist_ok=True)
 
-        def sc(v: float) -> int:
-            return int(round(v * scale))
+        # 1. السكربت من العقل - حسب المنتج
+        script_text = spec["script"]
 
-        # هالة طاقة خلف الأفتار تتفاعل مع الصوت
-        glow_r = sc(108 + mouth_open * 16)
-        glow_y = sc(142)
-        d.ellipse((mx - glow_r, glow_y - glow_r, mx + glow_r, glow_y + glow_r), outline=accent + (int(80 + mouth_open * 110),), width=max(2, sc(3)))
+        # 2. الصوت - XTTS v2 - شاب سعودي حماسي
+        voice_wav = work / "voice.wav"
+        await self.tts.synthesize(script_text, voice_wav)
 
-        if style == "saudi_robot":
-            # --- الروبوت السعودي العصري بالشماغ والعقال واللوغو على الصدر ---
-            # الكتفين والجسم (أبيض معدني أنيق)
-            d.rounded_rectangle((sc(42), sc(200), sc(238), sc(338)), radius=sc(48), fill=(244, 247, 252, 255), outline=accent + (255,), width=sc(4))
-            # ياقة/شريط ذهبي
-            d.rounded_rectangle((sc(88), sc(196), sc(192), sc(224)), radius=sc(12), fill=accent + (255,))
-            # الشعار (اللوغو) على صدر الروبوت — واضح وبارز!
-            chest_sz = sc(66)
-            chest_box = Image.new("RGBA", (chest_sz, chest_sz), (0, 0, 0, 0))
-            cd = ImageDraw.Draw(chest_box)
-            cd.ellipse((1, 1, chest_sz - 2, chest_sz - 2), fill=(255, 255, 255, 255), outline=accent + (255,), width=max(2, sc(3)))
-            lg = ImageOps.contain(logo, (int(chest_sz * 0.78), int(chest_sz * 0.78)), Image.Resampling.LANCZOS)
-            chest_box.alpha_composite(lg, ((chest_sz - lg.width) // 2, (chest_sz - lg.height) // 2))
-            canvas.alpha_composite(chest_box, (mx - chest_sz // 2, sc(240)))
+        # 3. فيديو الروبوت الحي - من Hedra
+        # الروبوت بيتحرك، بيتكلم بفمو، بيأشر بيدو، بينفذ السكربت
+        hedra_key = os.getenv("HEDRA_API_KEY")
+        robot_video = work / "robot_live.mp4"
+        robot_image_path = "robot.png"
 
-            # أطراف الشماغ المنسدلة
-            d.polygon([(sc(64), sc(98)), (sc(44), sc(232)), (sc(86), sc(215)), (sc(92), sc(115))], fill=(250, 248, 246, 255))
-            d.polygon([(sc(216), sc(98)), (sc(236), sc(232)), (sc(194), sc(215)), (sc(188), sc(115))], fill=(250, 248, 246, 255))
-            # نقش أحمر سعودي على الشماغ
-            for k in range(6):
-                ry = sc(120 + k * 17)
-                d.line([(sc(52), ry), (sc(84), ry - sc(4))], fill=(186, 38, 46, 220), width=max(2, sc(4)))
-                d.line([(sc(196), ry - sc(4)), (sc(228), ry)], fill=(186, 38, 46, 220), width=max(2, sc(4)))
-
-            # الرأس (أبيض تقني)
-            d.rounded_rectangle((sc(70), sc(74), sc(210), sc(196)), radius=sc(42), fill=(246, 248, 252, 255), outline=accent + (255,), width=sc(4))
-            # شاشة الوجه الداكنة
-            d.rounded_rectangle((sc(84), sc(96), sc(196), sc(180)), radius=sc(26), fill=(15, 25, 34, 255))
-
-            # شماغ فوق الرأس + عقال أسود
-            d.chord((sc(58), sc(26), sc(222), sc(142)), start=180, end=360, fill=(252, 250, 248, 255))
-            for ox in range(sc(76), sc(208), sc(18)):
-                d.line([(ox, sc(48)), (ox + sc(8), sc(84))], fill=(186, 38, 46, 230), width=max(2, sc(4)))
-            # العقال الأسود المزدوج
-            d.rounded_rectangle((sc(70), sc(56), sc(210), sc(74)), radius=sc(9), fill=(18, 18, 20, 255), outline=(65, 65, 70, 255), width=max(1, sc(2)))
-            d.line([(sc(78), sc(65)), (sc(202), sc(65))], fill=(45, 45, 50, 255), width=max(1, sc(2)))
-
-            # العيون LED المضيئة
-            ey = sc(126)
-            if blink:
-                d.line([(sc(104), ey), (sc(126), ey)], fill=accent2 + (255,), width=max(3, sc(5)))
-                d.line([(sc(154), ey), (sc(176), ey)], fill=accent2 + (255,), width=max(3, sc(5)))
-            else:
-                d.rounded_rectangle((sc(102), ey - sc(10), sc(128), ey + sc(10)), radius=sc(8), fill=accent2 + (255,))
-                d.rounded_rectangle((sc(152), ey - sc(10), sc(178), ey + sc(10)), radius=sc(8), fill=accent2 + (255,))
-                d.ellipse((sc(108), ey - sc(6), sc(116), ey + sc(2)), fill=(255, 255, 255, 220))
-                d.ellipse((sc(158), ey - sc(6), sc(166), ey + sc(2)), fill=(255, 255, 255, 220))
-
-            # فم LED صوتي متفاعل مع الصوت
-            bar_count = 5
-            bar_w = sc(8)
-            gap = sc(5)
-            total_bw = bar_count * bar_w + (bar_count - 1) * gap
-            bx0 = mx - total_bw // 2
-            by = sc(159)
-            for bi in range(bar_count):
-                shape_factor = 1.0 - abs(bi - 2) * 0.22
-                bh = sc(4 + mouth_open * 18 * shape_factor + abs(math.sin(t * 14 + bi)) * mouth_open * 6)
-                d.rounded_rectangle((bx0 + bi * (bar_w + gap), by - bh // 2, bx0 + bi * (bar_w + gap) + bar_w, by + bh // 2), radius=sc(4), fill=accent + (255,))
-
-            # سماعات جانبية مضيئة
-            d.rounded_rectangle((sc(56), sc(114), sc(72), sc(156)), radius=sc(7), fill=accent + (255,))
-            d.rounded_rectangle((sc(208), sc(114), sc(224), sc(156)), radius=sc(7), fill=accent + (255,))
-
-        elif style == "saudi_man":
-            # --- شاب سعودي بالثوب الأبيض والشماغ والعقال واللوغو على صدره ---
-            skin = (212, 164, 126, 255)
-            # الثوب
-            d.rounded_rectangle((sc(42), sc(196), sc(238), sc(338)), radius=sc(50), fill=(250, 250, 248, 255), outline=(215, 218, 216, 255), width=sc(3))
-            # خط الثوب وأزرار
-            d.line([(mx, sc(200)), (mx, sc(290))], fill=(215, 218, 216, 255), width=max(2, sc(3)))
-            # لوغو المتجر كشارة رسمية على الصدر
-            chest_sz = sc(60)
-            chest_box = Image.new("RGBA", (chest_sz, chest_sz), (0, 0, 0, 0))
-            cd = ImageDraw.Draw(chest_box)
-            cd.ellipse((1, 1, chest_sz - 2, chest_sz - 2), fill=(255, 255, 255, 255), outline=accent + (255,), width=max(2, sc(3)))
-            lg = ImageOps.contain(logo, (int(chest_sz * 0.78), int(chest_sz * 0.78)), Image.Resampling.LANCZOS)
-            chest_box.alpha_composite(lg, ((chest_sz - lg.width) // 2, (chest_sz - lg.height) // 2))
-            canvas.alpha_composite(chest_box, (sc(150), sc(238)))
-
-            # الشماغ المنسدل على الجانبين
-            d.polygon([(sc(64), sc(92)), (sc(40), sc(242)), (sc(88), sc(222)), (sc(92), sc(115))], fill=(250, 248, 246, 255))
-            d.polygon([(sc(216), sc(92)), (sc(240), sc(242)), (sc(192), sc(222)), (sc(188), sc(115))], fill=(250, 248, 246, 255))
-            for k in range(6):
-                ry = sc(116 + k * 18)
-                d.line([(sc(49), ry), (sc(84), ry - sc(3))], fill=(185, 36, 44, 225), width=max(2, sc(4)))
-                d.line([(sc(196), ry - sc(3)), (sc(231), ry)], fill=(185, 36, 44, 225), width=max(2, sc(4)))
-
-            # الرقبة والوجه
-            d.rectangle((sc(122), sc(172), sc(158), sc(206)), fill=(196, 148, 112, 255))
-            d.ellipse((sc(84), sc(74), sc(196), sc(188)), fill=skin)
-            # اللحية الأنيقة
-            d.chord((sc(86), sc(126), sc(194), sc(190)), start=0, end=180, fill=(42, 34, 30, 235))
-            d.chord((sc(98), sc(136), sc(182), sc(174)), start=0, end=180, fill=skin)
-            # الشماغ أعلى الرأس + العقال
-            d.chord((sc(62), sc(26), sc(218), sc(138)), start=180, end=360, fill=(252, 250, 248, 255))
-            for ox in range(sc(78), sc(205), sc(18)):
-                d.line([(ox, sc(46)), (ox + sc(7), sc(84))], fill=(185, 36, 44, 225), width=max(2, sc(4)))
-            d.rounded_rectangle((sc(72), sc(56), sc(208), sc(74)), radius=sc(9), fill=(18, 18, 20, 255))
-
-            # العيون والحواجب
-            ey = sc(122)
-            d.line([(sc(104), ey - sc(16)), (sc(126), ey - sc(18))], fill=(40, 32, 28, 255), width=max(2, sc(4)))
-            d.line([(sc(154), ey - sc(18)), (sc(176), ey - sc(16))], fill=(40, 32, 28, 255), width=max(2, sc(4)))
-            if blink:
-                d.line([(sc(106), ey), (sc(126), ey)], fill=(38, 30, 26, 255), width=max(2, sc(4)))
-                d.line([(sc(154), ey), (sc(174), ey)], fill=(38, 30, 26, 255), width=max(2, sc(4)))
-            else:
-                d.ellipse((sc(108), ey - sc(7), sc(124), ey + sc(7)), fill=(32, 26, 24, 255))
-                d.ellipse((sc(156), ey - sc(7), sc(172), ey + sc(7)), fill=(32, 26, 24, 255))
-                d.ellipse((sc(111), ey - sc(4), sc(116), ey + sc(1)), fill=(255, 255, 255, 230))
-                d.ellipse((sc(159), ey - sc(4), sc(164), ey + sc(1)), fill=(255, 255, 255, 230))
-            # الفم المتحرك
-            mh = sc(4 + mouth_open * 13)
-            mw = sc(18 + mouth_open * 6)
-            d.ellipse((mx - mw, sc(154) - mh // 2, mx + mw, sc(154) + mh // 2), fill=(120, 42, 42, 255))
-
-        else:
-            # --- أفتار سعودية محتشمة وأنيقة بعباءة وحجاب وتطريز ذهبي ولوغو المتجر ---
-            skin = (224, 180, 146, 255)
-            # العباءة
-            d.rounded_rectangle((sc(42), sc(198), sc(238), sc(338)), radius=sc(52), fill=(26, 28, 36, 255), outline=accent + (235,), width=sc(3))
-            # الحجاب الأنيق
-            d.ellipse((sc(66), sc(42), sc(214), sc(232)), fill=(34, 36, 48, 255), outline=accent + (180,), width=sc(2))
-            # الوجه
-            d.ellipse((sc(90), sc(80), sc(190), sc(182)), fill=skin)
-            # تطريز ذهبي بسيط على الحجاب
-            d.arc((sc(72), sc(50), sc(208), sc(182)), start=195, end=345, fill=accent + (220,), width=max(2, sc(3)))
-            # العيون
-            ey = sc(126)
-            if blink:
-                d.line([(sc(108), ey), (sc(126), ey)], fill=(38, 28, 24, 255), width=max(2, sc(4)))
-                d.line([(sc(154), ey), (sc(172), ey)], fill=(38, 28, 24, 255), width=max(2, sc(4)))
-            else:
-                d.ellipse((sc(110), ey - sc(7), sc(125), ey + sc(7)), fill=(32, 24, 22, 255))
-                d.ellipse((sc(155), ey - sc(7), sc(170), ey + sc(7)), fill=(32, 24, 22, 255))
-                d.ellipse((sc(113), ey - sc(4), sc(118), ey), fill=(255, 255, 255, 230))
-                d.ellipse((sc(158), ey - sc(4), sc(163), ey), fill=(255, 255, 255, 230))
-            # الفم المتحرك
-            mh = sc(4 + mouth_open * 11)
-            mw = sc(15 + mouth_open * 5)
-            d.ellipse((mx - mw, sc(156) - mh // 2, mx + mw, sc(156) + mh // 2), fill=(178, 76, 86, 255))
-            # شعار المتجر كدبوس ذهبي أنيق على الصدر
-            chest_sz = sc(58)
-            chest_box = Image.new("RGBA", (chest_sz, chest_sz), (0, 0, 0, 0))
-            cd = ImageDraw.Draw(chest_box)
-            cd.ellipse((1, 1, chest_sz - 2, chest_sz - 2), fill=(255, 255, 255, 255), outline=accent + (255,), width=max(2, sc(3)))
-            lg = ImageOps.contain(logo, (int(chest_sz * 0.78), int(chest_sz * 0.78)), Image.Resampling.LANCZOS)
-            chest_box.alpha_composite(lg, ((chest_sz - lg.width) // 2, (chest_sz - lg.height) // 2))
-            canvas.alpha_composite(chest_box, (mx - chest_sz // 2, sc(248)))
-
-        pos_x = cx - aw // 2
-        pos_y = base_y - ah + bob
-        frame.alpha_composite(canvas, (pos_x, pos_y))
-
-    async def render_video(
-        self,
-        *,
-        spec: Dict[str, Any],
-        store_name: str,
-        logo_path: Optional[str],
-        product_image_path: Optional[Path],
-        output_mp4: Path,
-    ) -> Dict[str, Any]:
-        """يجمع الصوت السعودي + الموسيقى + الفيديو العمودي 9:16 + الترجمة + الأفتار + اللوغو."""
-        w = self.cfg.VIDEO_WIDTH
-        h = self.cfg.VIDEO_HEIGHT
-        fps = self.cfg.VIDEO_FPS
-        theme = THEMES.get(spec.get("theme", "saudi_green"), THEMES["saudi_green"])
-
-        work_dir = Path(tempfile.mkdtemp(prefix="alharis_render_"))
-        voice_wav = work_dir / "voice.wav"
-        music_wav = work_dir / "music.wav"
-        mixed_wav = work_dir / "mixed.wav"
-
-        try:
-            # 1) توليد الصوت السعودي
-            duration, subtitles, tts_provider = await self.audio.synthesize_voice(
-                spec.get("script", DEFAULT_SPEC["script"]),
-                voice_wav,
-                gender=str(spec.get("voice_gender", "male")),
-                rate=str(spec.get("voice_rate", "+4%")),
+        with open(robot_image_path, "rb") as img, open(voice_wav, "rb") as aud:
+            r = requests.post(
+                "https://api.hedra.com/web-app/public/generate",
+                headers={"X-API-Key": hedra_key},
+                files={"image": img, "audio": aud},
+                data={"aspect_ratio": "9:16"},
+                timeout=300,
             )
-            duration = max(4.5, min(35.0, duration + 0.6))
-            total_frames = int(math.ceil(duration * fps))
+        robot_url = r.json()["video_url"]
+        robot_video.write_bytes(requests.get(robot_url).content)
 
-            # 2) توليد الموسيقى الخلفية ودمجها
-            music_style = str(spec.get("music_style", "oud_inspired"))
-            music_vol = float(spec.get("music_volume", 0.16))
-            has_music = False
-            if music_style != "none" and music_vol > 0.01:
-                has_music = self.audio.synthesize_music(music_style, duration + 0.5, music_wav)
-            self.audio.mix_voice_and_music(voice_wav, music_wav if has_music else None, mixed_wav, music_vol)
+        # 4. فيديو المنتج - زوم بسيط، مو صورة ثابتة
+        product_video = work / "product.mp4"
+        subprocess.run([
+            "ffmpeg", "-y",
+            "-loop", "1", "-i", str(product_image_path),
+            "-vf", "scale=1080:1920,zoompan=d=375:fps=25:s=1080x1920:zoom='1+0.001*on'",
+            "-t", "15", str(product_video)
+        ], check=True)
 
-            # 3) استخراج حركة الصوت لتزامن فم الأفتار (Lip-sync)
-            env = self.audio.extract_amplitude_envelope(voice_wav, fps, total_frames)
+        # 5. المونتاج - فيديو على فيديو، مو صورة على فيديو
+        # بدون ترجمة، بدون كابشن
+        subprocess.run([
+            "ffmpeg", "-y",
+            "-i", str(product_video),
+            "-i", str(robot_video),
+            "-i", str(voice_wav),
+            "-filter_complex",
+            "[1:v]scale=540:-1,chromakey=0x00FF00:0.3:0.2[robot];"
+            "[0:v][robot]overlay=W-w-20:H-h-20:shortest=1[v]",
+            "-map", "[v]", "-map", "2:a",
+            "-c:v", "libx264", "-c:a", "aac",
+            "-r", "30", str(output_mp4)
+        ], check=True)
 
-            # 4) تجهيز الأصول الثابتة خارج الحلقة لسرعة فائقة
-            base_bg = self._make_base_gradient(w, h, theme)
-            logo_img = self._prepare_logo(logo_path, store_name, theme)
-
-            prod_scale_map = {"small": 0.78, "medium": 0.90, "large": 0.98}
-            p_mult = prod_scale_map.get(str(spec.get("product_scale", "medium")), 0.90)
-            card_w = int(w * 0.80 * p_mult)
-            card_h = int(h * 0.34 * p_mult)
-            product_card: Optional[Image.Image] = None
-            if product_image_path and product_image_path.exists():
-                try:
-                    product_card = self._prepare_product_card(product_image_path, card_w, card_h, theme)
-                except Exception as e:
-                    logger.warning("تعذر تجهيز بطاقة المنتج: %s", e)
-
-            logo_sz_map = {"small": int(w * 0.10), "medium": int(w * 0.135), "large": int(w * 0.175)}
-            logo_sz = logo_sz_map.get(str(spec.get("logo_scale", "medium")), int(w * 0.135))
-
-            avatar_scale_map = {"small": 0.82, "medium": 1.0, "large": 1.18}
-            av_scale = avatar_scale_map.get(str(spec.get("avatar_scale", "medium")), 1.0) * (w / 720.0)
-
-            sub_size_map = {"small": int(w * 0.041), "medium": int(w * 0.049), "large": int(w * 0.058)}
-            sub_font = self.get_font(sub_size_map.get(str(spec.get("subtitle_size", "medium")), 35))
-            headline_font = self.get_font(int(w * 0.056))
-            badge_font = self.get_font(int(w * 0.036))
-            price_font = self.get_font(int(w * 0.046))
-            brand_font = self.get_font(int(w * 0.034))
-            cta_font = self.get_font(int(w * 0.035))
-
-            # نقاط جزيئات ضوئية ناعمة متحركة
-            sparkles = [(i * 97 % w, (i * 193) % h, 2 + (i % 4), 18 + (i % 24)) for i in range(18)]
-
-            # 5) تشغيل FFmpeg لاستقبال الفريمات مباشرة (ذاكرة منخفضة جداً!)
-            ffmpeg_exe = find_ffmpeg_exe()
-            output_mp4.parent.mkdir(parents=True, exist_ok=True)
-            cmd = [
-                ffmpeg_exe, "-y",
-                "-f", "rawvideo",
-                "-vcodec", "rawvideo",
-                "-pix_fmt", "rgb24",
-                "-s", f"{w}x{h}",
-                "-r", str(fps),
-                "-i", "pipe:0",
-                "-i", str(mixed_wav),
-                "-c:v", "libx264",
-                "-preset", "veryfast",
-                "-crf", "24",
-                "-pix_fmt", "yuv420p",
-                "-threads", "2",
-                "-c:a", "aac",
-                "-b:a", "128k",
-                "-movflags", "+faststart",
-                "-shortest",
-                str(output_mp4),
-            ]
-            proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
-            assert proc.stdin is not None
-
-            # تحديد موضع اللوغو الجانبي (واضح بدون تداخل مع الترجمة)
-            margin = int(w * 0.045)
-            logo_pos_key = str(spec.get("logo_position", "top_right"))
-            logo_coords = {
-                "top_right": (w - logo_sz - margin - 18, margin + 12),
-                "top_left": (margin, margin + 12),
-                "bottom_right": (w - logo_sz - margin - 18, h - logo_sz - margin - 18),
-                "bottom_left": (margin, h - logo_sz - margin - 18),
-                "top_center": ((w - logo_sz - 18) // 2, margin + 12),
-            }
-
-            avatar_side = str(spec.get("avatar_side", "right"))
-            avatar_cx = {
-                "right": int(w * 0.72),
-                "left": int(w * 0.28),
-                "center": int(w * 0.50),
-            }.get(avatar_side, int(w * 0.72))
-
-            sub_pos_key = str(spec.get("subtitle_position", "bottom"))
-            headline = str(spec.get("headline") or "").strip()
-            badge_txt = str(spec.get("badge") or "").strip()
-            price_txt = str(spec.get("price") or "").strip()
-            cta_txt = str(spec.get("cta") or "").strip()
-
-            sub_idx = 0
-            for fi in range(total_frames):
-                t = fi / float(fps)
-                progress = fi / float(max(1, total_frames - 1))
-                mouth = env[fi] if fi < len(env) else 0.0
-
-                frame = base_bg.convert("RGBA")
-
-                # طبقة إضاءة شفافة حقيقية (alpha_composite لضمان شفافية ناعمة في كل إصدارات Pillow)
-                fx_layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-                fd = ImageDraw.Draw(fx_layer)
-                ox1 = int(math.sin(t * 0.7) * w * 0.09)
-                oy1 = int(math.cos(t * 0.5) * h * 0.035)
-                fd.ellipse((w // 2 - 270 + ox1, -150 + oy1, w // 2 + 270 + ox1, 390 + oy1), fill=theme["accent"] + (34,))
-                fd.ellipse((-190 - ox1, h - 520 - oy1, 350 - ox1, h + 110 - oy1), fill=theme["accent2"] + (28,))
-                # حلقة ديكورية رفيعة
-                fd.ellipse((w // 2 - 330 - ox1 // 2, int(h * 0.19), w // 2 + 330 - ox1 // 2, int(h * 0.19) + 660), outline=theme["accent"] + (28,), width=2)
-                # جزيئات ضوء متحركة
-                for sx, sy, sr_px, spd in sparkles:
-                    py = int((sy - t * spd) % h)
-                    alpha = int(55 + 48 * math.sin(t * 2.5 + sx))
-                    fd.ellipse((sx - sr_px, py - sr_px, sx + sr_px, py + sr_px), fill=theme["accent2"] + (alpha,))
-                frame = Image.alpha_composite(frame, fx_layer)
-
-                d = ImageDraw.Draw(frame)
-
-                # شريط إطاري ذهبي/مميز رفيع في الأعلى
-                d.rectangle((0, 0, w, 10), fill=theme["accent"] + (255,))
-                # شريط التقدم أسفل الفيديو
-                d.rectangle((0, h - 10, int(w * progress), h), fill=theme["accent"] + (255,))
-
-                # اسم المتجر في الشريط العلوي مع ظل خفيف أنيق
-                brand_y = int(h * 0.068)
-                self._draw_ar_text(d, (w // 2, brand_y + 2), store_name, brand_font, (0, 0, 0, 120), anchor="mm")
-                self._draw_ar_text(d, (w // 2, brand_y), store_name, brand_font, theme["accent"] + (255,), anchor="mm")
-
-                # شارة العرض/الجديد + العنوان الرئيسي
-                y_cursor = int(h * 0.130)
-                if badge_txt:
-                    bw = self._measure_ar_width(d, badge_txt, badge_font) + 52
-                    bx0 = (w - bw) / 2
-                    d.rounded_rectangle((bx0, y_cursor - 25, bx0 + bw, y_cursor + 25), radius=25, fill=theme["accent"] + (255,))
-                    self._draw_ar_text(d, (w // 2, y_cursor), badge_txt, badge_font, (16, 16, 18, 255), anchor="mm")
-                    y_cursor += 62
-
-                if headline:
-                    hl_lines = self._wrap_ar_text(d, headline, headline_font, w * 0.84)[:2]
-                    for ln in hl_lines:
-                        self._draw_ar_text(d, (w // 2, y_cursor + 3), ln, headline_font, (0, 0, 0, 140), anchor="mm")
-                        self._draw_ar_text(d, (w // 2, y_cursor), ln, headline_font, theme["text"] + (255,), anchor="mm")
-                        y_cursor += int(headline_font.size * 1.40)
-
-                # بطاقة المنتج (مع Ken Burns Zoom ناعم) أو بطاقة فكرة الترند
-                card_top = max(y_cursor + 12, int(h * 0.240))
-                if product_card is not None:
-                    zoom = 1.0 + 0.045 * math.sin(progress * math.pi)
-                    zw = int(product_card.width * zoom)
-                    zh = int(product_card.height * zoom)
-                    pc_zoomed = product_card.resize((zw, zh), Image.Resampling.BILINEAR)
-                    px_card = (w - zw) // 2
-                    py_card = card_top + (product_card.height - zh) // 2
-                    frame.alpha_composite(pc_zoomed, (px_card, py_card))
-                    after_card_y = card_top + product_card.height
-                else:
-                    # بطاقة نص إبداعية لفيديوهات الترند والأفكار
-                    cw, ch = int(w * 0.84), int(h * 0.26)
-                    cx0 = (w - cw) // 2
-                    card_ov = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-                    cd_ov = ImageDraw.Draw(card_ov)
-                    cd_ov.rounded_rectangle((cx0, card_top, cx0 + cw, card_top + ch), radius=36, fill=theme["card"] + (225,), outline=theme["accent"] + (220,), width=4)
-                    frame = Image.alpha_composite(frame, card_ov)
-                    d = ImageDraw.Draw(frame)
-                    inner_txt = str(spec.get("caption") or spec.get("script") or "").splitlines()[0][:95]
-                    ilines = self._wrap_ar_text(d, inner_txt, badge_font, cw - 60)[:3]
-                    iy = card_top + ch // 2 - (len(ilines) - 1) * 26
-                    for ln in ilines:
-                        self._draw_ar_text(d, (w // 2, iy), ln, badge_font, theme["muted"] + (255,), anchor="mm")
-                        iy += 50
-                    after_card_y = card_top + ch
-
-                d = ImageDraw.Draw(frame)
-
-                # شارة السعر (إن وجدت)
-                if price_txt:
-                    pw = self._measure_ar_width(d, price_txt, price_font) + 56
-                    px0 = int(w * 0.08) if avatar_side == "right" else int(w * 0.92 - pw)
-                    py_mid = min(int(h * 0.65), after_card_y + 22)
-                    d.rounded_rectangle((px0, py_mid - 30, px0 + pw, py_mid + 30), radius=30, fill=theme["accent2"] + (255,), outline=(255, 255, 255, 235), width=3)
-                    self._draw_ar_text(d, (px0 + pw / 2, py_mid), price_txt, price_font, (12, 22, 18, 255), anchor="mm")
-
-                # الأفتار السعودي / الروبوت لابس لوغو المتجر على صدره
-                has_bottom_logo_now = logo_pos_key in ("bottom_left", "bottom_right")
-                av_base_y = int(h * 0.755) if (has_bottom_logo_now and sub_pos_key == "bottom" and logo_sz >= int(w * 0.15)) else int(h * 0.815)
-                self._draw_avatar(
-                    frame,
-                    style=str(spec.get("avatar_style", "saudi_robot")),
-                    cx=avatar_cx,
-                    base_y=av_base_y,
-                    scale=av_scale,
-                    mouth_open=mouth,
-                    t=t,
-                    logo=logo_img,
-                    theme=theme,
-                )
-
-                # عبارة الطلب CTA
-                d = ImageDraw.Draw(frame)
-                if cta_txt and sub_pos_key != "bottom":
-                    cw_cta = self._measure_ar_width(d, cta_txt, cta_font) + 50
-                    d.rounded_rectangle(((w - cw_cta) / 2, int(h * 0.90) - 24, (w + cw_cta) / 2, int(h * 0.90) + 24), radius=24, fill=theme["accent"] + (255,))
-                    self._draw_ar_text(d, (w // 2, int(h * 0.90)), cta_txt, cta_font, (16, 16, 18, 255), anchor="mm")
-                elif cta_txt and progress > 0.68:
-                    cw_cta = self._measure_ar_width(d, cta_txt, cta_font) + 50
-                    cta_y = int(h * 0.95)
-                    d.rounded_rectangle(((w - cw_cta) / 2, cta_y - 22, (w + cw_cta) / 2, cta_y + 22), radius=22, fill=theme["accent"] + (255,))
-                    self._draw_ar_text(d, (w // 2, cta_y), cta_txt, cta_font, (16, 16, 18, 255), anchor="mm")
-
-                # الترجمة العربية المتزامنة (Subtitles RTL) على طبقة شفافة أنيقة
-                while sub_idx < len(subtitles) and t > subtitles[sub_idx][1] + 0.12:
-                    sub_idx += 1
-                active_sub = ""
-                if sub_idx < len(subtitles) and t >= subtitles[sub_idx][0] - 0.15:
-                    active_sub = subtitles[sub_idx][2]
-                if active_sub:
-                    # رفع الترجمة قليلاً إن كان هناك لوغو كبير في زاوية سفلية لمنع أي تداخل
-                    has_bottom_logo = logo_pos_key in ("bottom_left", "bottom_right")
-                    default_sub_y = int(h * 0.80) if (has_bottom_logo and logo_sz >= int(w * 0.15)) else int(h * 0.865)
-                    sub_y = {"top": int(h * 0.21), "middle": int(h * 0.56), "bottom": default_sub_y}.get(sub_pos_key, default_sub_y)
-                    max_sub_w = w * 0.72 if (has_bottom_logo and sub_pos_key == "bottom" and logo_sz >= int(w * 0.15)) else w * 0.82
-                    slines = self._wrap_ar_text(d, active_sub, sub_font, max_sub_w)[:2]
-                    line_h = int(sub_font.size * 1.40)
-                    box_h = len(slines) * line_h + 30
-                    max_lw = max(self._measure_ar_width(d, ln, sub_font) for ln in slines)
-                    box_w = min(w * 0.90, max_lw + 56)
-                    # إزاحة بسيطة ناحية الجهة الفارغة لو اللوغو أسفل اليمين أو الشمال
-                    sub_cx = w // 2
-                    if has_bottom_logo and sub_pos_key == "bottom" and logo_sz >= int(w * 0.15):
-                        sub_cx = int(w * 0.57) if logo_pos_key == "bottom_left" else int(w * 0.43)
-                    sub_ov = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-                    sd_ov = ImageDraw.Draw(sub_ov)
-                    sd_ov.rounded_rectangle(
-                        (sub_cx - box_w / 2, sub_y - box_h / 2, sub_cx + box_w / 2, sub_y + box_h / 2),
-                        radius=26,
-                        fill=theme["sub_bg"] + (228,),
-                        outline=theme["accent"] + (245,),
-                        width=3,
-                    )
-                    frame = Image.alpha_composite(frame, sub_ov)
-                    d = ImageDraw.Draw(frame)
-                    sy_cur = sub_y - (len(slines) - 1) * line_h / 2
-                    for ln in slines:
-                        self._draw_ar_text(d, (sub_cx, sy_cur), ln, sub_font, (255, 255, 255, 255), anchor="mm")
-                        sy_cur += line_h
-
-                # اللوغو الجانبي المتحكم بموقعه وحجمه (قانون التعديل!)
-                if logo_pos_key in logo_coords:
-                    self._draw_logo_badge(frame, logo_img, logo_sz, logo_coords[logo_pos_key], theme)
-
-                proc.stdin.write(frame.convert("RGB").tobytes())
-
-            proc.stdin.close()
-            stderr_out = proc.stderr.read().decode("utf-8", errors="ignore") if proc.stderr else ""
-            rc = proc.wait()
-            if rc != 0:
-                raise RuntimeError(f"فشل ترميز الفيديو FFmpeg (code {rc}): {stderr_out[-400:]}")
-
-            return {
-                "path": str(output_mp4),
-                "duration": round(duration, 1),
-                "width": w,
-                "height": h,
-                "fps": fps,
-                "tts_provider": tts_provider,
-                "has_music": has_music,
-                "size_kb": round(output_mp4.stat().st_size / 1024, 1),
-                "raqm": self.use_native_raqm,
-            }
+        return str(output_mp4)
         finally:
             shutil.rmtree(work_dir, ignore_errors=True)
 
