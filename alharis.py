@@ -2314,7 +2314,7 @@ class VideoStudio:
         bd.ellipse((2, 2, size + 15, size + 15), fill=(255, 255, 255, 240), outline=theme["accent"] + (255,), width=4)
         lg = ImageOps.contain(logo, (int(size * 0.80), int(size * 0.80)), Image.Resampling.LANCZOS)
         badge.alpha_composite(lg, ((badge.width - lg.width) // 2, (badge.height - lg.height) // 2))
-        frame.alpha_composite(badge, pos
+        frame.alpha_composite(badge, pos)
 
        
      async def render_video(
