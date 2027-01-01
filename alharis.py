@@ -2346,10 +2346,10 @@ async def render_video(
         # 2. الصوت - XTTS v2 - شاب سعودي حماسي
         voice_wav = work / "voice.wav"
         await self.tts.synthesize(script_text, voice_wav)
-# 3. فيديو الروبوت الحي - بدون Hedra، الروبوت هو اللي ينفذ السكربت
-from montage_live import image_to_live_video
-robot_video = work / "robot_live.mp4"
-image_to_live_video(str(robot_image_path), str(voice_wav), str(robot_video))
+        # 3. فيديو الروبوت الحي - بدون Hedra، الروبوت هو اللي ينفذ السكربت
+        from montage_live import image_to_live_video
+        robot_video = work / "robot_live.mp4"
+       image_to_live_video(str(robot_image_path), str(voice_wav), str(robot_video))
 
         # 4. فيديو المنتج - زوم بسيط، مو صورة ثابتة
         product_video = work / "product.mp4"
