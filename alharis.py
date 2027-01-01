@@ -2274,7 +2274,7 @@ class VideoStudio:
             px[0, y] = c
         return grad.resize((w, h), Image.Resampling.BILINEAR)
       
-   def _prepare_product_card(
+    def _prepare_product_card(
         self,
         product_path: Path,
         card_w: int,
