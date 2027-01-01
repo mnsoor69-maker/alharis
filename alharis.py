@@ -2273,8 +2273,8 @@ class VideoStudio:
                 c = tuple(int(mid[i] + (bot[i] - mid[i]) * t) for i in range(3))
             px[0, y] = c
         return grad.resize((w, h), Image.Resampling.BILINEAR)
-
-    def _prepare_product_card(
+      
+   def _prepare_product_card(
         self,
         product_path: Path,
         card_w: int,
@@ -2307,17 +2307,17 @@ class VideoStudio:
         card.paste(bg, (pad, pad), mask)
         return card
 
-    def _draw_logo_badge(self, frame: Image.Image, logo: Image.Image, size: int, pos: Tuple[int, int], theme: Dict[str, Tuple[int, int, int]]) -> None:
+  def _draw_logo_badge(self, frame: Image.Image, logo: Image.Image, size: int, pos: Tuple[int, int], theme: Dict[str, Tuple[int, int, int]]) -> None:
         """يرسم شعار المتجر داخل شارة دائرية/أنيقة واضحة على أي خلفية."""
-    badge = Image.new("RGBA", (logo_w + 16, logo_h + 16), (0, 0, 0, 0))
-    bd = ImageDraw.Draw(badge)
-    bd.ellipse([0, 0, badge.width - 1, badge.height - 1], fill=(0, 0, 0, 160))
-    lg = logo.copy()
-    lg.thumbnail((logo_w, logo_h))
-    badge.alpha_composite(lg, ((badge.width - lg.width) // 2, (badge.height - lg.height) // 2))
-    frame.alpha_composite(badge, pos)
+        badge = Image.new("RGBA", (logo_w + 16, logo_h + 16), (0, 0, 0, 0))
+        bd = ImageDraw.Draw(badge)
+        bd.ellipse([0, 0, badge.width - 1, badge.height - 1], fill=(0, 0, 0, 160))
+        lg = logo.copy()
+        lg.thumbnail((logo_w, logo_h))
+        badge.alpha_composite(lg, ((badge.width - lg.width) // 2, (badge.height - lg.height) // 2))
+        frame.alpha_composite(badge, pos)
   
-    def _draw_logo_badge(self, base, logo_path):
+  def _draw_logo_badge(self, base, logo_path):
         from PIL import Image
         logo = Image.open(logo_path).convert("RGBA")
         logo_w, logo_h = logo.size
@@ -2332,7 +2332,7 @@ class VideoStudio:
 class MediaTokenRegistry:
     """يدير روابط مؤقتة آمنة لملفات الفيديو كي يسحبها Instagram Graph API."""
 
-    def __init__(self) -> None:
+  def __init__(self) -> None:
         self._lock = threading.Lock()
         self._entries: Dict[str, Tuple[Path, float]] = {}
 
